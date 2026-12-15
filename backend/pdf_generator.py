@@ -136,21 +136,26 @@ def generate_posture_pdf(analysis_record, output_stream=None):
         ]
         
         metric_configs = [
-            ("Craniovertebral Angle (CVA)", angles.get("craniovertebral_angle", 55.0), "°", "50° - 65°", 50.0, False),
-            ("Shoulder Girdle Tilt", angles.get("shoulder_tilt", 1.5), "°", "< 4.0°", 4.0, True),
+            ("Craniovertebral Angle (CVA)", angles.get("craniovertebral_angle", 55.0), "°", ">= 58°", 58.0, False),
+            ("Shoulder Girdle Tilt", angles.get("shoulder_tilt"), "°", "< 4.0°", 4.0, True),
             ("Torso / Trunk Inclination", angles.get("trunk_inclination", 4.0), "°", "< 12.0°", 12.0, True),
-            ("Lateral Spine Deviation", angles.get("lateral_tilt", 1.0), "°", "< 4.0°", 4.0, True),
+            ("Lateral Spine Deviation", angles.get("lateral_tilt"), "°", "< 4.0°", 4.0, True),
             ("Hip Flexion (Sagittal)", angles.get("hip_flexion", 175.0), "°", "160° - 180°", 150.0, False),
             ("Knee Articulation", angles.get("knee_flexion", 175.0), "°", "165° - 180°", 155.0, False),
             ("Neck Flexion Strain", angles.get("neck_flexion", 8.0), "°", "< 15.0°", 15.0, True)
         ]
         
         for name, val, unit, ref, thresh, high_is_bad in metric_configs:
-            is_good = val <= thresh if high_is_bad else val >= thresh
-            status_cell = "<font color='#16a34a'>Normal</font>" if is_good else "<font color='#dc2626'>Strain</font>"
+            if val is None:
+                val_cell = "N/A (Side View)"
+                status_cell = "<font color='#64748b'>N/A</font>"
+            else:
+                is_good = val <= thresh if high_is_bad else val >= thresh
+                val_cell = f"{val}{unit}"
+                status_cell = "<font color='#16a34a'>Normal</font>" if is_good else "<font color='#dc2626'>Strain</font>"
             angle_rows.append([
                 Paragraph(name, body_style),
-                Paragraph(f"{val}{unit}", body_style),
+                Paragraph(val_cell, body_style),
                 Paragraph(ref, body_style),
                 Paragraph(status_cell, body_style)
             ])

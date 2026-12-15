@@ -17,6 +17,10 @@ export default function ResultsDashboard({ result, onReset }) {
     status,
     rating,
     mode,
+    view_orientation,
+    is_side_view,
+    low_confidence_override,
+    override_reason,
     angles = {},
     alignments = {},
     concerns = [],
@@ -31,33 +35,48 @@ export default function ResultsDashboard({ result, onReset }) {
   const scoreColor = isGood ? "text-emerald-600" : isWarn ? "text-amber-600" : "text-rose-600"
   const scoreBg = isGood ? "bg-emerald-50 border-emerald-200" : isWarn ? "bg-amber-50 border-amber-200" : "bg-rose-50 border-rose-200"
 
-  // Prepare chart comparison data
+  // Prepare chart comparison data (exclude front-view-only metrics in side view)
   const comparisonData = [
     {
       metric: "CVA (Neck)",
-      measured: angles.craniovertebral_angle || 55,
-      normal: 55,
+      measured: angles.craniovertebral_angle ?? 62,
+      normal: 62,
       unit: "°"
     },
     {
       metric: "Trunk Tilt",
-      measured: angles.trunk_inclination || 4,
-      normal: 6,
-      unit: "°"
-    },
-    {
-      metric: "Shoulder Tilt",
-      measured: angles.shoulder_tilt || 1.5,
-      normal: 2,
-      unit: "°"
-    },
-    {
-      metric: "Lateral Tilt",
-      measured: angles.lateral_tilt || 1,
+      measured: angles.trunk_inclination ?? 2,
       normal: 2,
       unit: "°"
     }
   ]
+
+  if (angles.shoulder_tilt !== null && angles.shoulder_tilt !== undefined) {
+    comparisonData.push({
+      metric: "Shoulder Tilt",
+      measured: angles.shoulder_tilt,
+      normal: 2,
+      unit: "°"
+    })
+  }
+
+  if (angles.lateral_tilt !== null && angles.lateral_tilt !== undefined) {
+    comparisonData.push({
+      metric: "Lateral Tilt",
+      measured: angles.lateral_tilt,
+      normal: 2,
+      unit: "°"
+    })
+  }
+
+  if (is_side_view && angles.ear_hip_offset !== null && angles.ear_hip_offset !== undefined) {
+    comparisonData.push({
+      metric: "Ear-Hip Offset (%)",
+      measured: Math.round(angles.ear_hip_offset * 100),
+      normal: 5,
+      unit: "%"
+    })
+  }
 
   return (
     <div className="space-y-8 animate-fadeIn">
@@ -75,6 +94,11 @@ export default function ResultsDashboard({ result, onReset }) {
               {confidence && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/90 border border-slate-200 text-teal-700">
                   {confidence}% Confidence
+                </span>
+              )}
+              {(view_orientation || angles.view_orientation) && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-white">
+                  {(view_orientation || angles.view_orientation) === "side" ? "Side View (Sagittal)" : "Front View (Coronal)"}
                 </span>
               )}
             </div>
@@ -122,6 +146,14 @@ export default function ResultsDashboard({ result, onReset }) {
             </div>
           </div>
         </div>
+
+        {/* Low-Confidence ML Biomechanical Override Indicator */}
+        {low_confidence_override && (
+          <div className="mt-4 p-3 bg-sky-50 border border-sky-200 rounded-xl text-sky-900 text-xs font-semibold flex items-center gap-2">
+            <Sparkles className="w-4 h-4 shrink-0 text-sky-700" />
+            <span>{override_reason || "Biomechanical rule safeguard applied due to uncertain ML probability."}</span>
+          </div>
+        )}
 
         {/* Visibility Warning Alert if any */}
         {visibility_warning && (
@@ -175,19 +207,27 @@ export default function ResultsDashboard({ result, onReset }) {
 
             <div className="grid sm:grid-cols-2 gap-3">
               {Object.entries(alignments).map(([key, item]) => {
+                const isNA = item.status === "N/A" || item.angle === null || item.angle === undefined
                 const itemGood = item.status === "Good"
                 const itemWarn = item.status === "Warning"
+                const displayVal = item.display_value || (isNA ? "N/A (Side View)" : `${item.angle}${item.unit || ""}`)
 
                 return (
                   <div
                     key={key}
-                    className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:bg-white hover:border-slate-300 transition-all"
+                    className={`p-3.5 rounded-2xl border transition-all ${
+                      isNA
+                        ? "bg-slate-100/70 border-slate-200/70"
+                        : "bg-slate-50/80 border-slate-200/80 hover:bg-white hover:border-slate-300"
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-800">{item.name}</span>
                       <span
-                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
-                          itemGood
+                        className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${
+                          isNA
+                            ? "bg-slate-200 text-slate-700"
+                            : itemGood
                             ? "bg-emerald-100 text-emerald-800"
                             : itemWarn
                             ? "bg-amber-100 text-amber-800"
@@ -198,12 +238,12 @@ export default function ResultsDashboard({ result, onReset }) {
                       </span>
                     </div>
 
-                    <div className="flex items-baseline gap-2 mt-2">
-                      <span className="text-2xl font-black text-slate-900">
-                        {item.angle}{item.unit}
+                    <div className="flex items-baseline gap-2 mt-2 flex-wrap">
+                      <span className={`${isNA ? "text-base text-slate-600" : "text-2xl text-slate-900"} font-black`}>
+                        {displayVal}
                       </span>
                       <span className="text-xs text-slate-500 font-medium">
-                        Ref: {item.normal_range}
+                        {isNA ? "Excluded from score" : `Ref: ${item.normal_range}`}
                       </span>
                     </div>
 

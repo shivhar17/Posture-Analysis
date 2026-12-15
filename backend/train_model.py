@@ -20,7 +20,9 @@ FEATURE_COLS = [
     "hip_flexion",
     "knee_flexion",
     "neck_flexion",
-    "shoulder_hip_ratio"
+    "shoulder_hip_ratio",
+    "ear_hip_offset",
+    "is_side_view"
 ]
 
 def train_and_evaluate(dataset_path="data/posture_dataset.csv", output_dir="data"):

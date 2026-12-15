@@ -59,7 +59,10 @@ class VideoProcessor:
                 detection = self.detector.detect_landmarks(frame)
                 
                 if detection["detected"]:
-                    analysis = self.classifier.analyze(detection["landmarks_pixel"])
+                    analysis = self.classifier.analyze(
+                        detection["landmarks_pixel"],
+                        image_size=detection.get("image_size")
+                    )
                     cat = analysis["category"]
                     score = analysis["score"]
                     status = analysis["status"]

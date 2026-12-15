@@ -10,7 +10,9 @@
     "hip_flexion",
     "knee_flexion",
     "neck_flexion",
-    "shoulder_hip_ratio"
+    "shoulder_hip_ratio",
+    "ear_hip_offset",
+    "is_side_view"
   ],
   "class_names": [
     "Forward Head Posture",
@@ -21,18 +23,18 @@
     "Slouching / Rounded Back",
     "Uneven Shoulder Alignment"
   ],
-  "training_samples": 3920,
-  "testing_samples": 980,
+  "training_samples": 4900,
+  "testing_samples": 1225,
   "participant_split": true,
   "metrics": {
     "random_forest": {
-      "accuracy": 0.9969,
-      "precision": 0.997,
-      "recall": 0.9969,
-      "f1_score": 0.9969,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
       "confusion_matrix": [
         [
-          140,
+          175,
           0,
           0,
           0,
@@ -42,7 +44,7 @@
         ],
         [
           0,
-          140,
+          175,
           0,
           0,
           0,
@@ -52,8 +54,8 @@
         [
           0,
           0,
-          139,
-          1,
+          175,
+          0,
           0,
           0,
           0
@@ -62,7 +64,7 @@
           0,
           0,
           0,
-          140,
+          175,
           0,
           0,
           0
@@ -72,7 +74,7 @@
           0,
           0,
           0,
-          140,
+          175,
           0,
           0
         ],
@@ -80,9 +82,9 @@
           0,
           0,
           0,
-          1,
           0,
-          139,
+          0,
+          175,
           0
         ],
         [
@@ -90,50 +92,41 @@
           0,
           0,
           0,
-          1,
           0,
-          139
+          0,
+          175
         ]
       ]
     },
     "svm": {
-      "accuracy": 0.9949,
-      "precision": 0.995,
-      "recall": 0.9949,
-      "f1_score": 0.9949,
+      "accuracy": 0.9902,
+      "precision": 0.9902,
+      "recall": 0.9902,
+      "f1_score": 0.9902,
       "confusion_matrix": [
         [
-          140,
+          170,
           0,
           0,
           0,
           0,
-          0,
+          5,
           0
         ],
         [
           0,
-          140,
+          174,
           0,
           0,
           0,
           0,
-          0
+          1
         ],
         [
           0,
           0,
-          137,
-          3,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          140,
+          174,
+          1,
           0,
           0,
           0
@@ -141,19 +134,28 @@
         [
           0,
           0,
+          1,
+          174,
           0,
           0,
-          140,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          175,
           0,
           0
         ],
         [
           1,
           0,
+          1,
+          2,
           0,
-          0,
-          0,
-          139,
+          171,
           0
         ],
         [
@@ -161,21 +163,23 @@
           0,
           0,
           0,
-          1,
           0,
-          139
+          0,
+          175
         ]
       ]
     }
   },
   "feature_importances": {
-    "craniovertebral_angle": 0.0792,
-    "trunk_inclination": 0.1674,
-    "shoulder_tilt": 0.1434,
-    "lateral_tilt": 0.1401,
-    "hip_flexion": 0.1915,
-    "knee_flexion": 0.1207,
-    "neck_flexion": 0.1101,
-    "shoulder_hip_ratio": 0.0477
+    "craniovertebral_angle": 0.0636,
+    "trunk_inclination": 0.29,
+    "shoulder_tilt": 0.1124,
+    "lateral_tilt": 0.1384,
+    "hip_flexion": 0.0475,
+    "knee_flexion": 0.1198,
+    "neck_flexion": 0.0786,
+    "shoulder_hip_ratio": 0.053,
+    "ear_hip_offset": 0.0882,
+    "is_side_view": 0.0084
   }
 }

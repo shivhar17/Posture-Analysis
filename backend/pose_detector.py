@@ -111,21 +111,21 @@ class PoseDetector:
                 
         primary_landmarks = result.pose_landmarks[best_idx]
         
-        # Map key landmarks to pixel coordinates
+        # Map key landmarks to pixel coordinates (preserving sub-pixel precision for angle math)
         landmarks_pixel = {}
         for name, idx in LANDMARKS.items():
             lm = primary_landmarks[idx]
-            px = int(lm.x * w)
-            py = int(lm.y * h)
+            px = float(lm.x * w)
+            py = float(lm.y * h)
             vis = getattr(lm, "visibility", 1.0)
             if vis is None:
                 vis = 1.0
             landmarks_pixel[name] = {
                 "x": px,
                 "y": py,
-                "z": lm.z,
-                "norm_x": lm.x,
-                "norm_y": lm.y,
+                "z": float(lm.z),
+                "norm_x": float(lm.x),
+                "norm_y": float(lm.y),
                 "visibility": round(float(vis), 3)
             }
             
@@ -146,6 +146,7 @@ class PoseDetector:
             "num_people": num_people,
             "landmarks_normalized": primary_landmarks,
             "landmarks_pixel": landmarks_pixel,
+            "image_size": {"width": w, "height": h},
             "visibility_warning": vis_warning
         }
         
@@ -184,8 +185,8 @@ class PoseDetector:
                 
                 # Draw only if both landmarks have reasonable visibility
                 if p1["visibility"] > 0.25 and p2["visibility"] > 0.25:
-                    pt1 = (p1["x"], p1["y"])
-                    pt2 = (p2["x"], p2["y"])
+                    pt1 = (int(round(p1["x"])), int(round(p1["y"])))
+                    pt2 = (int(round(p2["x"])), int(round(p2["y"])))
                     # Outer thicker line for glow
                     cv2.line(overlay, pt1, pt2, (40, 40, 40), 6, cv2.LINE_AA)
                     # Main colored bone line
@@ -195,14 +196,14 @@ class PoseDetector:
         if all(k in landmarks_pixel for k in ["LEFT_SHOULDER", "RIGHT_SHOULDER", "LEFT_HIP", "RIGHT_HIP"]):
             ls, rs = landmarks_pixel["LEFT_SHOULDER"], landmarks_pixel["RIGHT_SHOULDER"]
             lh, rh = landmarks_pixel["LEFT_HIP"], landmarks_pixel["RIGHT_HIP"]
-            mid_shoulder = (int((ls["x"] + rs["x"]) / 2), int((ls["y"] + rs["y"]) / 2))
-            mid_hip = (int((lh["x"] + rh["x"]) / 2), int((lh["y"] + rh["y"]) / 2))
+            mid_shoulder = (int(round((ls["x"] + rs["x"]) / 2)), int(round((ls["y"] + rs["y"]) / 2)))
+            mid_hip = (int(round((lh["x"] + rh["x"]) / 2)), int(round((lh["y"] + rh["y"]) / 2)))
             cv2.line(overlay, mid_shoulder, mid_hip, (255, 255, 0), 3, cv2.LINE_AA)
             
         # Draw key joint landmark circles
         for name, p in landmarks_pixel.items():
             if p["visibility"] > 0.3:
-                pt = (p["x"], p["y"])
+                pt = (int(round(p["x"])), int(round(p["y"])))
                 # Outer shadow circle
                 cv2.circle(overlay, pt, 7, (20, 20, 20), -1, cv2.LINE_AA)
                 # Colored joint circle

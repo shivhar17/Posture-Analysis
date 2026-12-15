@@ -148,8 +148,11 @@ def analyze_image():
                 "visibility_warning": detection.get("visibility_warning")
             }), 422
             
-        # Classify posture & compute biomechanical angles
-        analysis = classifier.analyze(detection["landmarks_pixel"])
+        # Classify posture & compute biomechanical angles in true pixel space
+        analysis = classifier.analyze(
+            detection["landmarks_pixel"],
+            image_size=detection.get("image_size", {"width": w, "height": h})
+        )
         
         # Generate annotated skeleton overlay image
         annotated_img = detector.draw_skeleton(
@@ -176,6 +179,11 @@ def analyze_image():
             "score": analysis["score"],
             "status": analysis["status"],
             "mode": analysis["mode"],
+            "view_orientation": analysis.get("view_orientation"),
+            "is_side_view": analysis.get("is_side_view"),
+            "low_confidence_override": analysis.get("low_confidence_override"),
+            "ml_confidence": analysis.get("ml_confidence"),
+            "override_reason": analysis.get("override_reason"),
             "angles": analysis["angles"],
             "alignments": analysis["alignments"],
             "concerns": analysis["concerns"],
@@ -210,6 +218,12 @@ def analyze_image():
             "rating": analysis["rating"],
             "mode": analysis["mode"],
             "is_ml_mode": analysis["is_ml_mode"],
+            "view_orientation": analysis.get("view_orientation"),
+            "is_side_view": analysis.get("is_side_view"),
+            "low_confidence_override": analysis.get("low_confidence_override"),
+            "ml_confidence": analysis.get("ml_confidence"),
+            "ml_raw_category": analysis.get("ml_raw_category"),
+            "override_reason": analysis.get("override_reason"),
             "angles": analysis["angles"],
             "alignments": analysis["alignments"],
             "concerns": analysis["concerns"],
