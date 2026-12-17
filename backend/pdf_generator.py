@@ -1,6 +1,7 @@
 ﻿import os
 import io
 from datetime import datetime
+from xml.sax.saxutils import escape
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.platypus import (
@@ -104,11 +105,11 @@ def generate_posture_pdf(analysis_record, output_stream=None):
         rating_text = "HIGH ERGONOMIC RISK"
         
     summary_data = [
-        [Paragraph("<b>Report ID:</b>", body_style), Paragraph(str(rec_id), body_style),
-         Paragraph("<b>Analysis Date:</b>", body_style), Paragraph(str(analysis_date), body_style)],
-        [Paragraph("<b>Input Media:</b>", body_style), Paragraph(input_type, body_style),
-         Paragraph("<b>Classification Mode:</b>", body_style), Paragraph(analysis_record.get("mode", "Random Forest ML"), body_style)],
-        [Paragraph("<b>Detected Posture:</b>", body_style), Paragraph(f"<b>{category}</b>", body_style),
+        [Paragraph("<b>Report ID:</b>", body_style), Paragraph(escape(str(rec_id)), body_style),
+         Paragraph("<b>Analysis Date:</b>", body_style), Paragraph(escape(str(analysis_date)), body_style)],
+        [Paragraph("<b>Input Media:</b>", body_style), Paragraph(escape(str(input_type)), body_style),
+         Paragraph("<b>Classification Mode:</b>", body_style), Paragraph(escape(str(analysis_record.get("mode", "Random Forest ML"))), body_style)],
+        [Paragraph("<b>Detected Posture:</b>", body_style), Paragraph(f"<b>{escape(str(category))}</b>", body_style),
          Paragraph("<b>Ergonomic Score:</b>", body_style), Paragraph(f"<b><font color='{score_color.hexval()}'>{score} / 100 ({rating_text})</font></b>", body_style)]
     ]
     
@@ -171,13 +172,49 @@ def generate_posture_pdf(analysis_record, output_stream=None):
         ]))
         story.append(t_angles)
         story.append(Spacer(1, 14))
+
+    # Video Temporal Breakdown Table
+    category_breakdown = analysis_record.get("category_breakdown", [])
+    if category_breakdown:
+        story.append(Paragraph("Temporal Video Posture Breakdown", section_heading))
+        duration_sec = analysis_record.get("duration_sec", 0)
+        frames_analyzed = analysis_record.get("total_frames_analyzed", 0)
+        story.append(Paragraph(
+            f"Sequence Duration: <b>{escape(str(duration_sec))}s</b> | Sampled Frames Evaluated: <b>{escape(str(frames_analyzed))}</b>",
+            body_style
+        ))
+        story.append(Spacer(1, 6))
+
+        breakdown_rows = [
+            [Paragraph("<b>Detected Posture Category</b>", body_style),
+             Paragraph("<b>Frame Count</b>", body_style),
+             Paragraph("<b>Time Share (%)</b>", body_style)]
+        ]
+        for item in category_breakdown:
+            breakdown_rows.append([
+                Paragraph(escape(str(item.get("category", "Unknown"))), body_style),
+                Paragraph(escape(str(item.get("count", 0))), body_style),
+                Paragraph(f"{escape(str(item.get('percentage', 0)))}%", body_style)
+            ])
+
+        t_breakdown = Table(breakdown_rows, colWidths=[290, 120, 120])
+        t_breakdown.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.HexColor("#ffffff"), colors.HexColor("#f8fafc")]),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(t_breakdown)
+        story.append(Spacer(1, 14))
         
     # Ergonomic Concerns
     concerns = analysis_record.get("concerns", [])
     if concerns:
         story.append(Paragraph("Identified Ergonomic Concerns", section_heading))
         for c in concerns:
-            story.append(Paragraph(f"• {c}", body_style))
+            story.append(Paragraph(f"• {escape(str(c))}", body_style))
             story.append(Spacer(1, 4))
         story.append(Spacer(1, 10))
         
@@ -186,8 +223,12 @@ def generate_posture_pdf(analysis_record, output_stream=None):
     if recs:
         story.append(Paragraph("Personalized Corrective Recommendations & Exercises", section_heading))
         for r in recs:
-            story.append(Paragraph(f"<b>{r.get('title', 'Exercise')}</b> - <i>Target: {r.get('area', 'Spine')}</i>", body_style))
-            story.append(Paragraph(f"Protocol: {r.get('duration', 'Daily')} | Purpose: {r.get('purpose', 'Postural correction')}", alert_style))
+            title = escape(str(r.get("title", "Exercise")))
+            area = escape(str(r.get("area", "Spine")))
+            duration = escape(str(r.get("duration", "Daily")))
+            purpose = escape(str(r.get("purpose", "Postural correction")))
+            story.append(Paragraph(f"<b>{title}</b> - <i>Target: {area}</i>", body_style))
+            story.append(Paragraph(f"Protocol: {duration} | Purpose: {purpose}", alert_style))
             story.append(Spacer(1, 5))
             
     # Disclaimer

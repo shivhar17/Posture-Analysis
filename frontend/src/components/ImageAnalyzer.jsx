@@ -3,7 +3,7 @@ import {
   Camera, UploadCloud, AlertCircle, Loader2, Image as ImageIcon, 
   Sparkles, Check, RefreshCw 
 } from "lucide-react"
-import { analyzeImageFile, fetchSampleImages, getSampleImageUrl } from "../services/api"
+import { analyzeImageFile, fetchSampleImages, fetchSampleImageFile } from "../services/api"
 import ResultsDashboard from "./ResultsDashboard"
 
 export default function ImageAnalyzer() {
@@ -53,18 +53,19 @@ export default function ImageAnalyzer() {
     try {
       setIsLoading(true)
       setErrorMsg(null)
+      setAnalysisResult(null)
       setSelectedSampleId(sample.id)
-      
-      const imageUrl = getSampleImageUrl(sample.id)
-      setPreviewUrl(imageUrl)
-      
-      // Fetch sample as Blob to analyze
-      const res = await fetch(imageUrl)
-      const blob = await res.blob()
-      const sampleFile = new File([blob], `${sample.id}.jpg`, { type: "image/jpeg" })
+      setSelectedFile(null)
+      setPreviewUrl(null)
+
+      const sampleFile = await fetchSampleImageFile(sample.id)
       setSelectedFile(sampleFile)
+      setPreviewUrl(URL.createObjectURL(sampleFile))
     } catch (err) {
-      setErrorMsg("Failed to load sample image.")
+      setSelectedSampleId(null)
+      setSelectedFile(null)
+      setPreviewUrl(null)
+      setErrorMsg(err.message || "Failed to load sample image.")
     } finally {
       setIsLoading(false)
     }

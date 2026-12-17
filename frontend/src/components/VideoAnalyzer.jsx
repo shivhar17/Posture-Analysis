@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react"
+import React, { useState, useRef, useEffect } from "react"
 import { 
   Video, UploadCloud, AlertCircle, Loader2, Sparkles, 
   Clock, TrendingUp, PieChart as PieIcon, ShieldAlert, Dumbbell, Download, RefreshCw 
@@ -7,38 +7,81 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, 
   CartesianGrid, PieChart, Pie, Cell 
 } from "recharts"
-import { analyzeVideoFile, getReportDownloadUrl } from "../services/api"
+import { analyzeVideoFile, fetchSampleVideoFile, getReportDownloadUrl } from "../services/api"
 
 const PIE_COLORS = ["#0d9488", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6"]
+const ALLOWED_VIDEO_EXTENSIONS = [".mp4", ".mov", ".avi", ".webm"]
+
+function isValidVideoFile(file) {
+  if (!file || file.size === 0) return false
+  const lowerName = (file.name || "").toLowerCase()
+  const hasAllowedExt = ALLOWED_VIDEO_EXTENSIONS.some((ext) => lowerName.endsWith(ext))
+  const hasVideoMime = typeof file.type === "string" && file.type.startsWith("video/")
+  return hasAllowedExt || hasVideoMime
+}
 
 export default function VideoAnalyzer() {
   const [selectedFile, setSelectedFile] = useState(null)
   const [videoUrl, setVideoUrl] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [isLoadingSample, setIsLoadingSample] = useState(false)
   const [errorMsg, setErrorMsg] = useState(null)
+  const [previewError, setPreviewError] = useState(null)
   const [analysisResult, setAnalysisResult] = useState(null)
   const fileInputRef = useRef(null)
+  const objectUrlRef = useRef(null)
+
+  const clearVideoSelection = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+    setSelectedFile(null)
+    setVideoUrl(null)
+    setPreviewError(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current)
+      }
+    }
+  }, [])
+
+  const applyVideoFile = (file) => {
+    if (!isValidVideoFile(file)) {
+      clearVideoSelection()
+      setAnalysisResult(null)
+      setErrorMsg("Please select a valid, non-empty video file (MP4, MOV, AVI, or WEBM).")
+      return
+    }
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+    }
+    const url = URL.createObjectURL(file)
+    objectUrlRef.current = url
+    setSelectedFile(file)
+    setVideoUrl(url)
+    setErrorMsg(null)
+    setPreviewError(null)
+    setAnalysisResult(null)
+  }
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0]
     if (file) {
-      setSelectedFile(file)
-      setErrorMsg(null)
-      setAnalysisResult(null)
-      const url = URL.createObjectURL(file)
-      setVideoUrl(url)
+      applyVideoFile(file)
     }
   }
 
   const handleDrop = (e) => {
     e.preventDefault()
     const file = e.dataTransfer.files?.[0]
-    if (file && file.type.startsWith("video/")) {
-      setSelectedFile(file)
-      setErrorMsg(null)
-      setAnalysisResult(null)
-      const url = URL.createObjectURL(file)
-      setVideoUrl(url)
+    if (file) {
+      applyVideoFile(file)
     }
   }
 
@@ -66,26 +109,25 @@ export default function VideoAnalyzer() {
   }
 
   const handleReset = () => {
-    setSelectedFile(null)
-    setVideoUrl(null)
+    clearVideoSelection()
     setAnalysisResult(null)
     setErrorMsg(null)
-    if (fileInputRef.current) fileInputRef.current.value = ""
   }
 
   const handleLoadSampleVideo = async () => {
-    setIsLoading(true)
+    setIsLoadingSample(true)
     setErrorMsg(null)
+    setAnalysisResult(null)
+    clearVideoSelection()
+
     try {
-      const res = await fetch("/api/sample-video")
-      const blob = await res.blob()
-      const sampleFile = new File([blob], "sample_posture_video.mp4", { type: "video/mp4" })
-      setSelectedFile(sampleFile)
-      setVideoUrl("/api/sample-video")
+      const sampleFile = await fetchSampleVideoFile()
+      applyVideoFile(sampleFile)
     } catch (err) {
-      setErrorMsg("Failed to load sample video.")
+      clearVideoSelection()
+      setErrorMsg(err.message || "Failed to load demo video from backend.")
     } finally {
-      setIsLoading(false)
+      setIsLoadingSample(false)
     }
   }
 
@@ -327,10 +369,17 @@ export default function VideoAnalyzer() {
             </div>
             <button
               onClick={handleLoadSampleVideo}
-              disabled={isLoading}
-              className="px-4 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold rounded-xl text-xs transition-colors shrink-0 cursor-pointer"
+              disabled={isLoading || isLoadingSample}
+              className="px-4 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold rounded-xl text-xs transition-colors shrink-0 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
             >
-              Load Demo Video
+              {isLoadingSample ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Loading Demo...</span>
+                </>
+              ) : (
+                <span>Load Demo Video</span>
+              )}
             </button>
           </div>
 
@@ -339,7 +388,7 @@ export default function VideoAnalyzer() {
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
             className={`relative rounded-3xl border-2 border-dashed p-8 text-center transition-all bg-white ${
-              videoUrl
+              videoUrl && selectedFile
                 ? "border-teal-400 bg-teal-50/10"
                 : "border-slate-300 hover:border-teal-500 hover:bg-slate-50/50"
             }`}
@@ -353,20 +402,28 @@ export default function VideoAnalyzer() {
               id="video-file-upload"
             />
 
-            {videoUrl ? (
+            {videoUrl && selectedFile ? (
               <div className="space-y-5">
-                <div className="max-w-md mx-auto rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-black">
-                  <video
-                    src={videoUrl}
-                    controls
-                    className="w-full max-h-72 object-contain"
-                  />
-                </div>
+                {previewError ? (
+                  <div className="max-w-md mx-auto p-5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+                    <p className="font-bold text-slate-900">{selectedFile.name}</p>
+                    <p>{previewError}</p>
+                  </div>
+                ) : (
+                  <div className="max-w-md mx-auto rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-black">
+                    <video
+                      src={videoUrl}
+                      controls
+                      onError={() => setPreviewError("Browser preview unavailable for this codec, but the video file is ready for backend analysis.")}
+                      className="w-full max-h-72 object-contain"
+                    />
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     onClick={handleAnalyze}
-                    disabled={isLoading}
+                    disabled={isLoading || isLoadingSample || !selectedFile}
                     className="flex items-center gap-2 px-8 py-3.5 bg-teal-600 hover:bg-teal-700 text-white font-extrabold rounded-xl shadow-lg shadow-teal-600/25 transition-all transform hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
                   >
                     {isLoading ? (
@@ -384,7 +441,8 @@ export default function VideoAnalyzer() {
 
                   <button
                     onClick={handleReset}
-                    className="px-4 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-colors cursor-pointer"
+                    disabled={isLoading}
+                    className="px-4 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     Change Video
                   </button>

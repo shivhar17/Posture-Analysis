@@ -132,6 +132,9 @@ def analyze_image():
     file.save(filepath)
     
     try:
+        if not os.path.exists(filepath) or os.path.getsize(filepath) == 0:
+            return jsonify({"error": "Uploaded image file is empty."}), 400
+
         # Read image with OpenCV
         image = cv2.imread(filepath)
         if image is None:
@@ -235,6 +238,11 @@ def analyze_image():
             "image_dims": {"width": w, "height": h}
         })
         
+    except (ValueError, FileNotFoundError) as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        app.logger.exception("Unexpected error during image analysis")
+        return jsonify({"error": f"Image analysis failed: {str(e)}"}), 500
     finally:
         # Cleanup uploaded original file to prevent disk exhaustion
         if os.path.exists(filepath):
@@ -263,6 +271,9 @@ def analyze_video():
     file.save(filepath)
     
     try:
+        if not os.path.exists(filepath) or os.path.getsize(filepath) == 0:
+            return jsonify({"error": "Uploaded video file is empty."}), 400
+
         # Process video frames across time
         result = video_proc.process_video(filepath, max_frames=120, target_fps=3)
         
@@ -299,7 +310,7 @@ def analyze_video():
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             session_id, created_at, "video", file.filename,
-            result["dominant_posture"], result["average_score"], result["overall_status"],
+            result["dominant_posture"], int(result["average_score"]), result["overall_status"],
             "Temporal Multi-Frame Analysis", summary_text, json.dumps(record_payload)
         ))
         conn.commit()
@@ -309,6 +320,11 @@ def analyze_video():
         result["created_at"] = created_at
         return jsonify(result)
         
+    except (ValueError, FileNotFoundError) as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        app.logger.exception("Unexpected error during video analysis")
+        return jsonify({"error": f"Video analysis failed: {str(e)}"}), 500
     finally:
         if os.path.exists(filepath):
             try:
@@ -410,13 +426,21 @@ def get_sample_image(sample_id):
         cv2.imwrite(sample_file, img)
     return send_file(sample_file, mimetype="image/jpeg")
 
+@app.route("/sample-video", methods=["GET"])
 @app.route("/api/sample-video", methods=["GET"])
 def get_sample_video():
     video_file = os.path.join(SAMPLES_DIR, "sample_posture_video.mp4")
-    if not os.path.exists(video_file):
+    if not os.path.exists(video_file) or os.path.getsize(video_file) == 0:
         from create_sample_video import generate_sample_video
         generate_sample_video(video_file)
-    return send_file(video_file, mimetype="video/mp4")
+    if not os.path.exists(video_file) or os.path.getsize(video_file) == 0:
+        return jsonify({"error": "Demo sample video is unavailable on the server."}), 500
+    return send_file(
+        video_file,
+        mimetype="video/mp4",
+        conditional=True,
+        download_name="sample_posture_video.mp4"
+    )
 
 def create_synthetic_posture_image(sample_id):
     """Generates an aesthetic stylized anatomical posture illustration test card."""
