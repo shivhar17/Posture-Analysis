@@ -107,7 +107,7 @@ npm install
 npm run dev
 ```
 
-Open your browser at **posture-analysis-frontend.vercel.app**.
+Open your browser at **[posture-analysis-frontend.vercel.app](https://posture-analysis-frontend.vercel.app/)**.
 
 ---
 
